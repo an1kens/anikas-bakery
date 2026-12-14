@@ -1,0 +1,52 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="A café study timer. Order from the menu, study while you wait, and take your break when the food arrives."><title>anika’s</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#f7efe0;overflow:hidden;font:15px/1.3 system-ui,sans-serif;color:#33292b}
+#view{position:fixed;inset:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;cursor:grab}#view::-webkit-scrollbar{display:none}#view.drag{cursor:grabbing}
+#size{height:100%;overflow:hidden}#world{position:relative;width:2700px;height:1000px;transform-origin:0 0;background:url(room.webp) 0 0/2700px 1000px}
+#world>*{position:absolute;user-select:none;pointer-events:none}.p{width:440px;height:572px;margin:-330px 0 0 -220px}.t{width:800px;height:230px;margin:-60px 0 0 -400px;z-index:20}
+#lamps{left:0;top:0;width:2700px;height:260px;background:url(room.webp) 0 0/2700px 1000px;-webkit-mask:linear-gradient(#000 235px,transparent);mask:linear-gradient(#000 235px,transparent)}
+.p,.t{scale:.8}.p{transform-origin:220px 330px}.t{transform-origin:400px 60px}
+svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;stroke-linecap:round;stroke-linejoin:round}
+.sit{animation:sit .7s ease-out both}@keyframes sit{from{opacity:0;translate:0 -26px}}.out{opacity:0;transition:opacity .4s}
+.walk svg{animation:walk .52s ease-in-out infinite}@keyframes walk{50%{translate:0 -5px}}
+.blink{animation:blink 5s infinite}@keyframes blink{0%,95%,100%{transform:scaleY(1)}97.5%{transform:scaleY(.08)}}
+#front{position:fixed;left:50%;transform:translateX(-50%);pointer-events:none;z-index:2}
+nav{position:fixed;z-index:3;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:10px}
+button{font:inherit;padding:9px 15px;border:1.5px solid #33292b;border-radius:10px;background:#fffaf0;color:inherit;cursor:pointer;white-space:nowrap}button[aria-pressed=true]{background:#a9cad3}button:focus-visible{outline:3px solid #b5432f;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){#world *{animation:none!important}.zzz{display:none}}
+</style>
+<div id="view" tabindex="0" aria-label="The café. Scroll sideways to see all five tables."><div id="size"><div id="world"><div id="lamps"></div></div></div></div>
+<img id="front" src="front.webp" alt="Your table, with pink lilies">
+<nav><button id="L" aria-label="See tables 1 to 3">←</button><button id="R" aria-label="See tables 3 to 5">→</button></nav>
+<script src="people.js"></script>
+<script>
+const $=s=>document.querySelector(s),W=$('#world'),V=$('#view'),LINE=590,DESK=738,calm=matchMedia('(prefers-reduced-motion:reduce)').matches
+const T=[{x:300,s:[0]},{x:800,s:[-186,-62,62,186]},{x:1400,s:[-71,71]},{x:1960,s:[-128,0,128]},{x:2450,s:[-71,71]}]
+const HOME={med:0,pilates:1,heart:1,curly:1,law:1,asha:2,meera:2,fin:3,founder:3,investor:3,writer:4,poet:4}
+const add=(cls,x,y,z,h)=>{const d=document.createElement('div');d.className=cls;d.style.cssText=`left:${x}px;top:${y}px;z-index:${z}`;d.innerHTML=h;W.append(d);return d}
+T.forEach((t,i)=>{add('t',t.x,LINE,20,TABLE[i]);t.who=t.s.map(()=>null)})
+const inn={},away={},busy=new Set,wait=ms=>new Promise(r=>setTimeout(r,ms)),pick=a=>a[Math.random()*a.length|0],rnd=(a,b)=>a+Math.random()*(b-a)
+// café clock, in minutes
+const t0=Date.now(),now=()=>(Date.now()-t0)/60000
+const STAY=()=>rnd(20,45)   // nobody stays less than 20 minutes
+function sit(n,t,k){const x=T[t].x+T[t].s[k];inn[n]={t,k,until:now()+STAY(),els:[add('p sit',x,LINE,10,ART[n].body),add('p sit',x,LINE,30,ART[n].front)]};T[t].who[k]=n}
+async function walk(n,a,b){if(calm)return;const d=add('p walk',a,LINE-30,5,ART[n].walk);if(b<a)d.firstChild.style.transform='scaleX(-1)'
+  await d.animate([{left:a+'px'},{left:b+'px'}],{duration:Math.abs(b-a)/.15,fill:'forwards'}).finished;d.remove()}
+const door=x=>x<1350?-180:2880
+async function arrive(n){let t=HOME[n];if(n!='med'&&Math.random()<.08)t=pick([1,2,3]);let open=T[t].who.map((w,i)=>w?-1:i).filter(i=>i>=0);if(!open.length){t=HOME[n];open=T[t].who.map((w,i)=>w?-1:i).filter(i=>i>=0)}if(!open.length)return
+  const k=pick(open),x=T[t].x+T[t].s[k];T[t].who[k]=n;busy.add(n);delete away[n];await walk(n,door(x),x);sit(n,t,k);busy.delete(n)}
+async function leave(n){const {t,k,els}=inn[n],x=T[t].x+T[t].s[k];busy.add(n);delete inn[n];els.forEach(e=>e.classList.add('out'));const w=walk(n,x,door(x));await wait(400);els.forEach(e=>e.remove());T[t].who[k]=null;await w;away[n]=now()+rnd(4,14);busy.delete(n)}
+const start=['med','pilates','heart','curly','asha','meera','fin','investor','poet'];for(const n of start)sit(n,HOME[n],T[HOME[n]].who.indexOf(null))
+document.querySelectorAll('.sit').forEach(e=>e.classList.remove('sit'))
+Object.keys(HOME).filter(n=>!inn[n]).forEach((n,i)=>away[n]=2+i*5+rnd(0,2))
+setInterval(()=>{const t=now();if(busy.size>1)return
+  const go=Object.keys(inn).find(n=>inn[n].until<=t&&new Set(Object.keys(inn).filter(m=>m!=n).map(m=>inn[m].t)).size>=2&&Object.keys(inn).length>4);if(go)return leave(go)
+  const come=Object.keys(away).find(n=>away[n]<=t);if(come)arrive(come)},1000)
+// your desk starts just below the café's tables, whatever the window's shape
+function fit(){const w=innerWidth,h=innerHeight,s=Math.max(w/1600,h/1000),vh=h/s,strip=Math.max(vh*.32,vh-DESK),up=DESK-(vh-strip)
+  W.style.transform=`translateY(${-up*s}px) scale(${s})`;$('#size').style.width=2700*s+'px';$('#lamps').style.top=Math.max(0,up-25)+'px';const f=$('#front');f.style.width=1600*s+'px';f.style.maxWidth='none';f.style.top=(DESK-up-FH)*s+'px';f.style.left=w<1600*s-2?'0':'50%';f.style.transform=w<1600*s-2?'none':'translateX(-50%)';V.scrollTop=0}
+const FH=200;addEventListener('resize',fit);fit()
+const go=d=>V.scrollTo({left:d>0?V.scrollWidth:0,behavior:calm?'auto':'smooth'});$('#L').onclick=()=>go(-1);$('#R').onclick=()=>go(1)
+V.addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){V.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false})
+let px=null;V.onpointerdown=e=>{if(e.pointerType=='mouse'){px=e.clientX+V.scrollLeft;V.classList.add('drag')}};onpointermove=e=>{if(px!=null)V.scrollLeft=px-e.clientX};onpointerup=()=>{px=null;V.classList.remove('drag')}
+</script><script src="menu.js"></script><script src="music.js"></script><script src="order.js"></script><script src="scene.js"></script><script src="bell.js"></script></html>
